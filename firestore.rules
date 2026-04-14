@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, email, role, mainBalance, rewardPoints, etc.
+    //
+    // Collection: tasks
+    // Fields: title, reward, type, url, etc.
+    //
+    // Collection: products
+    // Fields: name, price, category, image, etc.
+    //
+    // Collection: transactions
+    // Fields: uid, amount, type, status, timestamp, etc.
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isEmailAdmin() {
+      return isAuthenticated() && 
+             request.auth.token.email == "amirul.om123@gmail.com" &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isDbAdmin() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isAdmin() {
+      return isEmailAdmin() || isDbAdmin();
+    }
+
+    function isRecent(timestampStr) {
+      return timestampStr is string && 
+             duration.value(request.time - timestamp(timestampStr)) < duration.value(10, 'm');
+    }
+
+    function isValidUser(data) {
+      let requiredFields = ['uid', 'email', 'role', 'mainBalance', 'depositBalance', 'rewardPoints'];
+      return data.keys().hasAll(requiredFields) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$") &&
+             data.role in ['user', 'admin'] &&
+             data.mainBalance is number && data.mainBalance >= 0 &&
+             data.depositBalance is number && data.depositBalance >= 0 &&
+             data.rewardPoints is number && data.rewardPoints >= 0 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() < 500)) &&
+             (!('isBanned' in data) || data.isBanned is bool);
+    }
+
+    function isValidTransaction(data) {
+      let requiredFields = ['uid', 'amount', 'type', 'status', 'timestamp'];
+      return data.keys().hasAll(requiredFields) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.amount is number &&
+             data.type in ['deposit', 'withdraw', 'reward', 'purchase', 'convert'] &&
+             data.status in ['pending', 'approved', 'rejected', 'completed'] &&
+             data.timestamp is string && data.timestamp.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // Rules for Collections
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || request.auth.token.email == "amirul.om123@gmail.com");
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && 
+                    (request.resource.data.role == 'user' || request.auth.token.email == "amirul.om123@gmail.com");
+      allow update: if (isAuthenticated() && request.auth.token.email == "amirul.om123@gmail.com") || (
+        isOwner(userId) && 
+        isValidUser(request.resource.data) && 
+        request.resource.data.role == resource.data.role && 
+        request.resource.data.mainBalance == resource.data.mainBalance && 
+        request.resource.data.depositBalance == resource.data.depositBalance && 
+        request.resource.data.rewardPoints == resource.data.rewardPoints
+      );
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /transactions/{txId} {
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidTransaction(request.resource.data);
+      allow update: if isAdmin() && isValidTransaction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+  }
+}

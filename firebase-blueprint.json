@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and balance information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "mainBalance": { "type": "number" },
+        "depositBalance": { "type": "number" },
+        "rewardPoints": { "type": "number" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "isBanned": { "type": "boolean" },
+        "lastCheckIn": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "mainBalance", "depositBalance", "rewardPoints"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Earning tasks for users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "reward": { "type": "number" },
+        "type": { "type": "string", "enum": ["visit", "ad", "survey", "install"] },
+        "isLocked": { "type": "boolean" },
+        "url": { "type": "string" },
+        "dailyLimit": { "type": "number" }
+      },
+      "required": ["title", "reward", "type"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Digital products in the store",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "category": { "type": "string" },
+        "image": { "type": "string" },
+        "isLocked": { "type": "boolean" },
+        "affiliateUrl": { "type": "string" }
+      },
+      "required": ["name", "price"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial transactions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["deposit", "withdraw", "reward", "purchase", "convert"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "completed"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "details": { "type": "string" },
+        "method": { "type": "string" },
+        "accountNumber": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "paymentType": { "type": "string" }
+      },
+      "required": ["uid", "amount", "type", "status", "timestamp"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Global app settings and feature flags",
+      "type": "object",
+      "properties": {
+        "featureFlags": {
+          "type": "object",
+          "properties": {
+            "premiumTasks": { "type": "boolean" },
+            "marketplaceSeller": { "type": "boolean" },
+            "aiTools": { "type": "boolean" },
+            "membershipSystem": { "type": "boolean" },
+            "autoWithdraw": { "type": "boolean" },
+            "cryptoPayment": { "type": "boolean" }
+          }
+        },
+        "announcement": { "type": "string" },
+        "dailyCheckInReward": { "type": "number" },
+        "pointToBalanceRate": { "type": "number" },
+        "withdrawalLimits": {
+          "type": "object",
+          "properties": {
+            "minPerTransaction": { "type": "number" },
+            "maxPerTransaction": { "type": "number" },
+            "maxPerDay": { "type": "number" }
+          }
+        },
+        "paymentMethods": {
+          "type": "object",
+          "properties": {
+            "bkash": { "type": "object" },
+            "nagad": { "type": "object" },
+            "rocket": { "type": "object" },
+            "crypto": { "type": "object" }
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "User profiles" },
+    "/tasks/{taskId}": { "schema": "Task", "description": "Available tasks" },
+    "/products/{productId}": { "schema": "Product", "description": "Store products" },
+    "/transactions/{txId}": { "schema": "Transaction", "description": "Transaction logs" },
+    "/settings/global": { "schema": "AppSetting", "description": "Global settings" }
+  }
+}
